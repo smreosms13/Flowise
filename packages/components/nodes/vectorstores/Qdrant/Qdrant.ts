@@ -449,9 +449,34 @@ class Qdrant_VectorStores implements INode {
                 }
             }
         }
-
         if (queryFilter) {
-            retrieverConfig.filter = typeof queryFilter === 'object' ? queryFilter : JSON.parse(queryFilter)
+            if (typeof queryFilter === 'object') {
+                retrieverConfig.filter = queryFilter
+            } else {
+                try {
+                    // Process escaped characters step by step
+                    let cleanedFilter = queryFilter
+
+                    // Handle escaped square brackets ([, ])
+                    cleanedFilter = cleanedFilter.replace(/\\\[/g, '[').replace(/\\\]/g, ']')
+
+                    // Handle escaped double quotes (")
+                    cleanedFilter = cleanedFilter.replace(/\\"/g, '"')
+
+                    // Handle double-escaped backslashes (\)
+                    cleanedFilter = cleanedFilter.replace(/\\\\/g, '\\')
+
+                    let parsed = JSON.parse(cleanedFilter)
+                    retrieverConfig.filter = parsed
+                } catch (e) {
+                    if (e instanceof SyntaxError) {
+                        console.error('Qdrant filter contains invalid JSON syntax', e)
+                    } else {
+                        console.error('Unexpected error parsing Qdrant filter:', e)
+                    }
+                    retrieverConfig.filter = {}
+                }
+            }
         }
         if (isFileUploadEnabled && options.chatId) {
             retrieverConfig.filter = retrieverConfig.filter || {}
